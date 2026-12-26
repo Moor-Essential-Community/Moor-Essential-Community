@@ -54,11 +54,12 @@ contract MatriarchalAuthorization is EIP712, AccessControl, ReentrancyGuard {
         address proposed;
         uint8   confirmations;
         uint256 initiatedAt;
-        mapping(address => bool) confirmed;
+        mapping(address => uint256) confirmedProposal;
     }
 
     uint256 public constant ROTATION_DELAY = 3 days;
     RotationProposal private _rotation;
+    uint256 private _rotationId;
     address public pendingMatriarch;
 
     // Replay protection: each nonce is consumed on use
@@ -167,6 +168,8 @@ contract MatriarchalAuthorization is EIP712, AccessControl, ReentrancyGuard {
         usedNonces[_nonce] = true;
         address previous = matriarch;
         matriarch = newMatriarch;
+        // A recovery proposed under the previous key must never survive direct rotation.
+        _clearRotation();
         emit MatriarchRotated(previous, newMatriarch);
     }
 
@@ -178,12 +181,13 @@ contract MatriarchalAuthorization is EIP712, AccessControl, ReentrancyGuard {
     function proposeMatriarchRotation(address proposed) external onlyRole(GUARDIAN_ROLE) {
         require(proposed != address(0), "MA: zero address");
 
-        // Reset any prior proposal
+        // Every proposal has a fresh confirmation namespace, including replacements.
+        ++_rotationId;
         delete _rotation.confirmations;
         _rotation.proposed    = proposed;
         _rotation.initiatedAt = block.timestamp;
 
-        _rotation.confirmed[msg.sender] = true;
+        _rotation.confirmedProposal[msg.sender] = _rotationId;
         _rotation.confirmations = 1;
 
         pendingMatriarch = proposed;
@@ -196,9 +200,9 @@ contract MatriarchalAuthorization is EIP712, AccessControl, ReentrancyGuard {
      */
     function confirmMatriarchRotation() external onlyRole(GUARDIAN_ROLE) {
         require(_rotation.proposed != address(0), "MA: no active proposal");
-        require(!_rotation.confirmed[msg.sender],  "MA: already confirmed");
+        require(_rotation.confirmedProposal[msg.sender] != _rotationId,  "MA: already confirmed");
 
-        _rotation.confirmed[msg.sender] = true;
+        _rotation.confirmedProposal[msg.sender] = _rotationId;
         _rotation.confirmations++;
 
         emit RotationConfirmed(msg.sender, _rotation.confirmations);
@@ -215,12 +219,16 @@ contract MatriarchalAuthorization is EIP712, AccessControl, ReentrancyGuard {
         address previous = matriarch;
         matriarch = _rotation.proposed;
 
+        _clearRotation();
+
+        emit RotationExecuted(previous, matriarch);
+    }
+
+    function _clearRotation() private {
         delete _rotation.proposed;
         delete _rotation.confirmations;
         delete _rotation.initiatedAt;
         pendingMatriarch = address(0);
-
-        emit RotationExecuted(previous, matriarch);
     }
 
     // ── Guardian quorum management ─────────────────────────────────────────────

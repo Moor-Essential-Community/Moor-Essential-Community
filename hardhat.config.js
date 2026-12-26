@@ -1,5 +1,18 @@
 require("@nomicfoundation/hardhat-toolbox");
 require("dotenv").config();
+const { subtask } = require("hardhat/config");
+const { TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD } = require("hardhat/builtin-tasks/task-names");
+
+// Use the lockfile-resolved solc-js, without patching Hardhat or downloading a compiler.
+subtask(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD).setAction(async ({ solcVersion }) => {
+  const expected = "0.8.26+commit.8a97fa7a";
+  if (solcVersion !== "0.8.26") throw new Error("Unapproved compiler: " + solcVersion);
+  const installed = require("solc").version();
+  if (installed !== expected && !installed.startsWith(expected + ".")) {
+    throw new Error("Unexpected local Solidity build: " + installed);
+  }
+  return { compilerPath: require.resolve("solc/soljson.js"), isSolcJs: true, version: solcVersion, longVersion: expected };
+});
 
 const PRIVATE_KEY = process.env.PRIVATE_KEY || "0x" + "0".repeat(64);
 const ETHERSCAN_API_KEY = process.env.ETHERSCAN_API_KEY || "";
@@ -65,8 +78,6 @@ module.exports = {
   },
   gasReporter: {
     enabled: process.env.REPORT_GAS === "true",
-    currency: "USD",
-    coinmarketcap: process.env.COINMARKETCAP_API_KEY,
   },
   paths: {
     sources: "./contracts",

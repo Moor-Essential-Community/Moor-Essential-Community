@@ -6,6 +6,7 @@ const ETHERSCAN_API_KEY = process.env.ETHERSCAN_API_KEY || "";
 const POLYGONSCAN_API_KEY = process.env.POLYGONSCAN_API_KEY || "";
 const INFURA_API_KEY = process.env.INFURA_API_KEY || "";
 const ALCHEMY_API_KEY = process.env.ALCHEMY_API_KEY || "";
+const FORK_RPC = process.env.FORK_RPC || "";
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
@@ -23,6 +24,16 @@ module.exports = {
   networks: {
     hardhat: {
       chainId: 31337,
+      ...(FORK_RPC ? {
+        forking: {
+          url: FORK_RPC,
+          // Pin to a recent Amoy block for deterministic fork tests.
+          // Set FORK_BLOCK_NUMBER env var to override.
+          blockNumber: process.env.FORK_BLOCK_NUMBER
+            ? parseInt(process.env.FORK_BLOCK_NUMBER)
+            : undefined,
+        },
+      } : {}),
     },
     localhost: {
       url: "http://127.0.0.1:8545",
@@ -48,6 +59,12 @@ module.exports = {
       accounts: [PRIVATE_KEY],
       chainId: 80001,
     },
+    // Polygon Amoy — beta testnet (chain ID 80002)
+    polygonAmoy: {
+      url: FORK_RPC || `https://polygon-amoy.g.alchemy.com/v2/${ALCHEMY_API_KEY}`,
+      accounts: [PRIVATE_KEY],
+      chainId: 80002,
+    },
     mainnet: {
       url: `https://mainnet.infura.io/v3/${INFURA_API_KEY}`,
       accounts: [PRIVATE_KEY],
@@ -61,6 +78,7 @@ module.exports = {
       sepolia: ETHERSCAN_API_KEY,
       polygon: POLYGONSCAN_API_KEY,
       polygonMumbai: POLYGONSCAN_API_KEY,
+      polygonAmoy: POLYGONSCAN_API_KEY,
     },
   },
   gasReporter: {

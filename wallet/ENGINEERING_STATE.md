@@ -1,69 +1,66 @@
 # MECCA.DAO Engineering State
 
-**Date:** 2026-12-26  
-**Maintainer:** Zayin Bey (founder), open for Chateesha independent review  
+**Date:** 2026-12-26 (increment 2)
+**Branch:** `feat/matriarchal-authorization`
+**Draft PR:** https://github.com/Moor-Essential-Community/Moor-Essential-Community/pull/2
+**Maintainer:** Zayin Bey (founder), open for Chateesha independent review
 
 ---
 
-## Repository
+## Repository Map
 
-`Moor-Essential-Community/Moor-Essential-Community`
+| Repo | Purpose | Visibility |
+|------|---------|-----------|
+| `Moor-Essential-Community/Moor-Essential-Community` | Smart contract library (THIS repo) | Public |
+| `Moor-Essential-Community/mecca.dao` | Next.js web app + Amoy deployed contracts | Private |
 
-## Active Branch
-
-`feat/matriarchal-authorization`
-
-## Base Commit (branch point)
-
-`2a49a778e4bea4166bd6517cc019760632ddd791`  
-_(chore: add GitHub Pages deployment workflow for frontend)_
+These are complementary, not duplicates. Contracts live here; the web app imports ABIs from this repo.
 
 ---
 
-## Build Setup
+## Token Supply — Ratified Model
 
-The environment's network proxy blocks `binaries.soliditylang.org`, so the solc compiler must be seeded from the bundled `node_modules/solc/soljson.js` before hardhat compiles.
+| Token | Symbol | Supply | Purpose |
+|-------|--------|--------|---------|
+| MECToken | MEC | 144,000,000 | Governance voting (sacred numerology) |
+| MECCAToken | MECCA | 9,000,000,000 | Ecosystem utility / settlement |
 
-**One-time setup (already done in this container):**
+Commit `ec8db0c` already ratified this split. No migration needed. The `mecca.dao` repo `MECCA_Amoy.sol` / `MEC_Amoy.sol` confirm the same values on-chain.
 
-```bash
-npm install
+---
 
-# Seed WASM solc cache
-node -e "
-const path=require('path'),fs=require('fs'),os=require('os'),crypto=require('crypto');
-const keccakMod=require('./node_modules/hardhat/internal/util/keccak');
-const {bytesToHex}=require('./node_modules/@ethereumjs/util');
-const cacheDir=path.join(os.homedir(),'.cache','hardhat-nodejs','compilers-v2','wasm');
-fs.mkdirSync(cacheDir,{recursive:true});
-const dest=path.join(cacheDir,'soljson-v0.8.26+commit.8a97fa7a.js');
-fs.copyFileSync('./node_modules/solc/soljson.js',dest);
-const buf=fs.readFileSync(dest),kh=bytesToHex(keccakMod.keccak256(buf));
-const sha256='0x'+crypto.createHash('sha256').update(buf).digest('hex');
-const list={builds:[{path:'soljson-v0.8.26+commit.8a97fa7a.js',version:'0.8.26',
-  longVersion:'0.8.26+commit.8a97fa7a',keccak256:kh,urls:[],sha256}],
-  releases:{'0.8.26':'soljson-v0.8.26+commit.8a97fa7a.js'},latestRelease:'0.8.26'};
-fs.writeFileSync(path.join(cacheDir,'list.json'),JSON.stringify(list));
-"
+## Staking Economic Policy — Requires Founder Ratification
 
-# Patch hardhat to use WASM instead of native linux binary
-sed -i 's/case "linux":/case "linux-native":/' \
-  node_modules/hardhat/internal/solidity/compiler/downloader.js
-```
+`MECCAStaking.sol` uses a per-second emission rate (`rewardRate`) set by the owner (DAO Timelock). There is no hardcoded APY cap or emission ceiling in the contract.
+
+**Decision required from Zayin Bey before mainnet:**
+- Maximum emission rate (tokens/second)
+- Total reward allocation as a % of MECCA supply
+- Minimum staking lock period (currently 0 — unstake anytime)
+
+---
+
+## Compiler Setup — Reproducible (no manual steps)
+
+The network proxy blocks `binaries.soliditylang.org`. Fixed by:
+- `scripts/seed-solc.js`: seeds WASM cache from bundled `node_modules/solc/soljson.js` and patches `hardhat/internal/solidity/compiler/downloader.js` to use WASM instead of the native linux binary.
+- `precompile` and `pretest` hooks in `package.json` run `seed-solc.js` automatically.
+- CI workflow (`ci.yml`) runs `npm run compile` which triggers `precompile` automatically.
+
+No manual setup needed on a fresh `npm ci`.
 
 ---
 
 ## Exact Test Commands
 
 ```bash
-# Compile
-npx hardhat compile
+npm install                        # installs deps
+npm run compile                    # seeds solc + compiles
+npm test                           # seeds solc + runs all tests
+npx hardhat test test/<file>.test.js  # single file
 
-# Full test suite
-npx hardhat test
-
-# Single file
-npx hardhat test test/MatriarchalAuthorization.test.js
+# Archive fork tests (requires Alchemy key)
+FORK_RPC=https://polygon-amoy.g.alchemy.com/v2/<KEY> npx hardhat test
 
 # Gas report
 REPORT_GAS=true npx hardhat test
@@ -71,73 +68,81 @@ REPORT_GAS=true npx hardhat test
 
 ---
 
-## Test Results (2026-12-26)
+## Test Results (2026-12-26 increment 2)
 
 ```
-59 passing (2s)
+85 passing (2s)
 0 failing
 
 Breakdown:
-  MECCAGovernor               2/2
-  MECCANFTMembership          6/6
-  MECCAPhilanthropyVault      6/6
-  MECCAStaking                6/6
-  MECCAToken                  7/7
-  MECCATreasury               5/5
-  MECToken                    6/6
-  MatriarchalAuthorization   21/21
+  MECCAGovernor                           2/2
+  MECCANFTMembership                      6/6
+  MECCAPhilanthropyVault                  6/6
+  MECCAStaking                            6/6
+  MECCAToken                              7/7
+  MECCATreasury                           5/5
+  MECToken                                6/6
+  MatriarchalAuthorization               21/21
+  SwapCalldataValidator                  19/19
+  MatriarchalEnforcement (integration)   7/7
 ```
 
 ---
 
-## Contract Changes on This Branch
+## Contract Changes — Increment 2
 
 | File | Change |
 |------|--------|
-| `contracts/MatriarchalAuthorization.sol` | **NEW** — EIP-712 maternal autograph gate |
-| `hardhat.config.js` | Solc 0.8.24→0.8.26, evmVersion: cancun |
-| `contracts/MECCANFTMembership.sol` | Fix: em-dash in string literal; `_update` override list |
-| `test/MECCAToken.test.js` | Align name/supply with actual contract values |
-| `test/MECCANFTMembership.test.js` | Align soulbound revert string |
-| `test/MECCAStaking.test.js` | Fund 1M rewards (not 100k) to cover 7-day test |
-| `test/MECCAGovernor.test.js` | Use `mine()` for block-number voting delay/period |
-| `test/MatriarchalAuthorization.test.js` | **NEW** — 21 tests |
-| `.github/workflows/ci.yml` | **NEW** — CI: compile + test + gas report |
+| `contracts/SwapCalldataValidator.sol` | **NEW** — fail-closed swap calldata validation per non-USD policy |
+| `scripts/seed-solc.js` | **NEW** — reproducible offline solc setup (seeds cache + patches downloader) |
+| `hardhat.config.js` | Added `polygonAmoy` network (chain 80002), `FORK_RPC` fork support |
+| `package.json` | Added `precompile`/`pretest` hooks invoking `seed-solc.js` |
+| `test/SwapCalldataValidator.test.js` | **NEW** — 19 tests covering all policy dimensions |
+| `test/MatriarchalEnforcement.integration.test.js` | **NEW** — 7 integration tests: ERC-20/ETH/swap paths, cross-operation replay, governance bypass |
 
 ---
 
-## MatriarchalAuthorization — Design Summary
+## Safe on Polygon Amoy — Canonical Addresses
 
-`contracts/MatriarchalAuthorization.sol`
+Safe is deployed deterministically via the singleton factory on all EVM chains.
 
-### What it enforces
-Protected governance actions require an EIP-712 typed-data signature from the designated maternal key (Mikumwakàn). No execution proceeds without this autograph.
+| Contract | Version | Address |
+|----------|---------|---------|
+| Safe Singleton | v1.4.1 | `0x41675C099F32341bf84BFc5382aF534df5C7461a` |
+| Safe ProxyFactory | v1.4.1 | `0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67` |
+| CompatibilityFallbackHandler | v1.4.1 | `0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99` |
+| Safe Singleton | v1.3.0 | `0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552` |
 
-### Security properties tested
-- Valid signature: verified ✓  
-- Wrong signer (impersonation/replay): rejected ✓  
-- Expired signature: rejected ✓  
-- Nonce replay protection: used nonce rejected on second call ✓  
-- Non-executor cannot consume authorization: AccessControl revert ✓  
-- Direct key rotation by matriarch: works ✓  
-- Wrong signer cannot rotate key directly: rejected ✓  
-- Rotation nonce reuse: rejected ✓  
-- Guardian emergency recovery: propose → confirm → timelock → execute ✓  
-- Insufficient guardian confirmations: rejected ✓  
-- Double-confirmation by same guardian: rejected ✓  
-- Non-guardian rotation attempt (bypass protection): AccessControl revert ✓  
-- Guardian quorum raise: works ✓  
-- Quorum below minimum (bypass protection): rejected ✓  
-- Non-admin quorum change (bypass protection): AccessControl revert ✓  
-- ERC-20 transfer calldata authorization: verified ✓  
-- Different calldata with same nonce/sig: rejected ✓  
+**Guard interface (IGuard — Safe v1.3+):**
+```solidity
+function checkTransaction(address to, uint256 value, bytes memory data, Enum.Operation operation,
+    uint256 safeTxGas, uint256 baseGas, uint256 gasPrice, address gasToken,
+    address payable refundReceiver, bytes memory signatures, address msgSender) external;
+function checkAfterExecution(bytes32 txHash, bool success) external;
+```
 
-### Architecture decisions
-- **EIP-712** (not raw `eth_sign`) — domain-separated, typed, human-readable in wallets
-- **Per-nonce replay protection** — not sequential; callers choose nonces (monotonic or random)
-- **3-day timelock on guardian recovery** — prevents rushed coordinated attack
-- **MIN_GUARDIAN_QUORUM = 2** — hardcoded floor, cannot be lowered by any admin path
-- **Governance bypass protection** — quorum lowering requires DEFAULT_ADMIN_ROLE (timelock)
+**MatriarchalAuthorization as Safe Guard — integration path (requires founder authorization):**
+1. Deploy `MatriarchalAuthorization` on Amoy
+2. Call `Safe.setGuard(address(ma))` via Safe transaction
+3. `checkTransaction()` will call `ma.verifyAuthorization()` for protected calls
+4. Protected calls without maternal signature will revert at the Safe guard layer
+
+**Live RPC verification** of Safe deployment on Amoy requires `FORK_RPC` (Alchemy Amoy archive key). See blockers.
+
+---
+
+## SwapCalldataValidator — Policy Summary
+
+Implements the ratified non-USD currency policy:
+- Settlement currency MUST be MECCA
+- USD stablecoins (USDC, USDT, DAI) are explicitly blocked as settlement
+- Every router must be explicitly allowlisted
+- Every intermediate token must be explicitly allowlisted
+- Recipient must match expected caller (no calldata hijacking)
+- `amountOutMinimum > 0` (prevents dust attacks)
+- Fail-closed: any unlisted parameter reverts
+
+Policy admin (DAO Timelock) can add/remove routers and intermediates. Only DEFAULT_ADMIN_ROLE can change the settlement token.
 
 ---
 
@@ -145,20 +150,34 @@ Protected governance actions require an EIP-712 typed-data signature from the de
 
 | # | Blocker | Severity | Owner |
 |---|---------|----------|-------|
-| 1 | `binaries.soliditylang.org` blocked by network proxy — requires manual solc seed on each fresh container | Medium | Infra |
-| 2 | No Polygon Amoy testnet CI fixture (needs `FORK_RPC` archive key) | Low | Zayin Bey |
-| 3 | Safe v1.3/v1.4 version on Amoy not confirmed — MatriarchalAuthorization as Safe module requires version check before wiring | Medium | Chateesha |
-| 4 | Native wallet (mecca.dao/wallet) on separate branch `wallet/native-lifecycle-beta` — Expo SDK 58, 10/10 unit tests pass locally; pending Amoy end-to-end round-trip | Medium | Zayin Bey |
+| 1 | `FORK_RPC` Alchemy Amoy archive key not in `.env` — fork-dependent tests cannot run | High | Zayin Bey |
+| 2 | Safe deployed at canonical Amoy addresses not yet RPC-verified (blocked by #1) | Medium | Chateesha after #1 |
+| 3 | `MatriarchalAuthorization` as Safe Guard — `checkTransaction()` wrapper not yet implemented | Medium | After Safe version confirmed |
+| 4 | Staking emission rate / APY cap / lock period — requires founder policy ratification | High | Zayin Bey |
+| 5 | Sale vault fork tests (from `mecca.dao` repo) — requires `FORK_RPC` | Medium | After #1 |
+| 6 | Native wallet Amoy E2E (branch `wallet/native-lifecycle-beta`) — Expo SDK 58, needs throwaway deployer funded on Amoy | Medium | Zayin Bey |
+
+---
+
+## Decisions Required from Founder (Zayin Bey)
+
+1. **Staking policy:** max emission rate, total reward allocation, minimum lock period
+2. **Alchemy Amoy key:** provide `FORK_RPC` = `https://polygon-amoy.g.alchemy.com/v2/<KEY>` in `.env` for fork tests
+3. **Safe guard activation:** approve the transaction that calls `Safe.setGuard(address(ma))` on Amoy
+4. **SwapCalldataValidator routers:** confirm which routers are approved for Amoy (QuickSwap, Uniswap V3)
+5. **Merge authorization:** explicit approval before merging `feat/matriarchal-authorization` → `main`
 
 ---
 
 ## Next Tasks
 
-1. **Chateesha review** — independent audit of `MatriarchalAuthorization.sol` and tests  
-2. **Safe version check** — confirm Safe version deployed on Amoy, then wire MatriarchalAuthorization as a Safe module or standalone guard  
-3. **Sale vault fork tests** — requires archive RPC key for `FORK_RPC` env var  
-4. **Non-USD currency policy verification** — ERC-20 signing against ratified swap calldata  
-5. **Amoy wallet E2E** — fund throwaway deployer `0x1C77e37D7cb6b0F627e2b561f310449154cd4a14`, test send/receive through Send screen  
+| Task | Prerequisite | Owner |
+|------|-------------|-------|
+| `MatriarchalAuthorization` as Safe Guard wrapper (`checkTransaction`) | Safe version confirmed | Engineering |
+| Alchemy fork tests for sale vault | `FORK_RPC` key | Engineering after key |
+| SwapCalldataValidator Amoy router allowlist population | Founder decision #4 | Engineering |
+| Staking policy enforcement (emission cap) | Founder decision #1 | Engineering |
+| Wallet Amoy E2E transaction test | Funded deployer | Zayin Bey |
 
 ---
 
@@ -166,21 +185,26 @@ Protected governance actions require an EIP-712 typed-data signature from the de
 
 | Task | Owner | Status |
 |------|-------|--------|
-| MatriarchalAuthorization contract | Claude (this session) | Done — 21/21 tests ✓ |
-| Existing test fixes (38 tests) | Claude (this session) | Done ✓ |
-| CI pipeline | Claude (this session) | Done ✓ |
-| Independent security review | Chateesha | Pending — see draft PR |
-| Safe module wiring | TBD after Chateesha review | Blocked on Safe version |
-| Wallet Amoy E2E | Zayin Bey | In progress |
+| MatriarchalAuthorization contract + 21 tests | Claude | Done ✓ |
+| SwapCalldataValidator contract + 19 tests | Claude | Done ✓ |
+| MatriarchalEnforcement integration (7 tests) | Claude | Done ✓ |
+| Reproducible compiler setup (seed-solc.js) | Claude | Done ✓ |
+| polygonAmoy network + fork config | Claude | Done ✓ |
+| CI pipeline | Claude | Done ✓ |
+| Repository reconciliation (mecca.dao vs this repo) | Claude | Done ✓ — separate repos, complementary |
+| Token supply reconciliation | Claude | Done ✓ — MEC 144M, MECCA 9B |
+| Independent security review | Chateesha | Pending — PR #2 |
+| Safe guard wiring | TBD | Blocked on Safe version + fork RPC |
+| Staking policy ratification | Zayin Bey | Pending decision |
 
 ---
 
 ## Standing Rules (non-negotiable)
 
-- MECCA = utility token; MEC = governance token  
-- Mikumwakàn = mother, faith and purpose of the ecosystem  
-- Founding beta under Zayin Bey's direction  
-- Permanent governance requires mandatory maternal autographs  
-- Synthetic credentials and testnet assets only  
-- No production deployment or mainnet transactions without founder authorization  
-- Preserve existing treasury configuration (`0xA143d0E8Ec9B12738fE83d682AA8DD0A8B012E0b`)  
+- MECCA = utility token (9B); MEC = governance token (144M)
+- Mikumwakàn = mother, faith and purpose of the ecosystem
+- Founding beta under Zayin Bey's direction with synthetic governance participants
+- Permanent governance requires mandatory maternal autographs for protected decisions
+- Synthetic credentials and testnet (Amoy) assets only
+- No production deployment, mainnet transaction, or migration without founder authorization
+- Preserve treasury `0xA143d0E8Ec9B12738fE83d682AA8DD0A8B012E0b`

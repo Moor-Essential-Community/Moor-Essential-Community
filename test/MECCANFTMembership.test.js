@@ -32,11 +32,11 @@ describe("MECCANFTMembership", () => {
       .to.be.revertedWithCustomError(nft, "AccessControlUnauthorizedAccount");
   });
 
-  it("NFTs are soulbound — transfers are blocked", async () => {
+  it("NFTs are soulbound - transfers are blocked", async () => {
     await nft.mint(alice.address, Tier.Ally, "ipfs://ally");
     await expect(
       nft.connect(alice).transferFrom(alice.address, bob.address, 1)
-    ).to.be.revertedWith("MECCANFTMembership: soulbound — non-transferable");
+    ).to.be.revertedWith("MECCANFTMembership: soulbound - non-transferable");
   });
 
   it("tokenURI is set correctly", async () => {

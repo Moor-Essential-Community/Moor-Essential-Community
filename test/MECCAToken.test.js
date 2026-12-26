@@ -11,14 +11,14 @@ describe("MECCAToken", () => {
   });
 
   it("has correct name, symbol, decimals", async () => {
-    expect(await token.name()).to.equal("MECCA Token");
+    expect(await token.name()).to.equal("MECCA Ecosystem Token");
     expect(await token.symbol()).to.equal("MECCA");
     expect(await token.decimals()).to.equal(18);
   });
 
   it("has correct max supply constant", async () => {
     const maxSupply = await token.MAX_SUPPLY();
-    expect(maxSupply).to.equal(ethers.parseEther("777777777"));
+    expect(maxSupply).to.equal(ethers.parseEther("9000000000"));
   });
 
   it("owner can mint tokens", async () => {

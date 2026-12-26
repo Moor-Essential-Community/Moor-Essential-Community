@@ -1,0 +1,71 @@
+name: Smart Contract CI
+
+on:
+  push:
+    branches: [main, "feat/**", "claude/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Compile & Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Seed local solc so no network download is required
+      - name: Seed solc compiler cache
+        run: |
+          node -e "
+          const path = require('path');
+          const fs   = require('fs');
+          const os   = require('os');
+          const cacheDir = path.join(os.homedir(), '.cache', 'hardhat-nodejs', 'compilers-v2', 'wasm');
+          fs.mkdirSync(cacheDir, { recursive: true });
+          const keccakMod  = require('./node_modules/hardhat/internal/util/keccak');
+          const { bytesToHex } = require('./node_modules/@ethereumjs/util');
+          const crypto = require('crypto');
+          const src    = './node_modules/solc/soljson.js';
+          const dest   = path.join(cacheDir, 'soljson-v0.8.26+commit.8a97fa7a.js');
+          fs.copyFileSync(src, dest);
+          const buf    = fs.readFileSync(dest);
+          const kh     = bytesToHex(keccakMod.keccak256(buf));
+          const sha256 = '0x' + crypto.createHash('sha256').update(buf).digest('hex');
+          const list   = {
+            builds: [{ path: 'soljson-v0.8.26+commit.8a97fa7a.js', version: '0.8.26',
+                        longVersion: '0.8.26+commit.8a97fa7a', keccak256: kh,
+                        urls: [], sha256: sha256 }],
+            releases: { '0.8.26': 'soljson-v0.8.26+commit.8a97fa7a.js' },
+            latestRelease: '0.8.26'
+          };
+          fs.writeFileSync(path.join(cacheDir, 'list.json'), JSON.stringify(list));
+          "
+
+      # Force WASM platform in hardhat downloader (bundled solc/soljson.js, no native binary needed)
+      - name: Patch hardhat to use WASM solc
+        run: |
+          sed -i "s/case \"linux\":/case \"linux-native\":/" \
+            node_modules/hardhat/internal/solidity/compiler/downloader.js
+
+      - name: Compile contracts
+        run: npm run compile
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run gas report
+        run: npm run test:gas
+        env:
+          REPORT_GAS: true
+        continue-on-error: true

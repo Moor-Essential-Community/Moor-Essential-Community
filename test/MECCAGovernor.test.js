@@ -64,17 +64,15 @@ describe("MECCAGovernor", () => {
 
     expect(proposalId).to.not.be.undefined;
 
-    // Advance past voting delay
-    await time.increase(1 * 24 * 3600 + 1);
-    await mine(1);
+    // Advance past voting delay (1 day = 86400 blocks in block-number mode)
+    await mine(86401);
 
     // Vote
     await governor.connect(alice).castVote(proposalId, 1); // 1 = For
     await governor.connect(bob).castVote(proposalId, 1);
 
-    // Advance past voting period
-    await time.increase(7 * 24 * 3600 + 1);
-    await mine(1);
+    // Advance past voting period (1 week = 604800 blocks)
+    await mine(604801);
 
     // Check proposal state = Succeeded (4)
     expect(await governor.state(proposalId)).to.equal(4);

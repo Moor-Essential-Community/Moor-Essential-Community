@@ -65,11 +65,11 @@ contract MECCANFTMembership is ERC721, ERC721URIStorage, AccessControl {
 
     function _update(address to, uint256 tokenId, address auth)
         internal
-        override(ERC721, ERC721URIStorage)
+        override(ERC721)
         returns (address)
     {
         address from = _ownerOf(tokenId);
-        require(from == address(0), "MECCANFTMembership: soulbound — non-transferable");
+        require(from == address(0), "MECCANFTMembership: soulbound - non-transferable");
         return super._update(to, tokenId, auth);
     }
 

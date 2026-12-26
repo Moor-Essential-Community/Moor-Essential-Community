@@ -17,9 +17,9 @@ describe("MECCAStaking", () => {
 
     // Mint tokens to alice and fund rewards in staking contract
     await token.mint(alice.address, ethers.parseEther("10000"));
-    await token.mint(owner.address, ethers.parseEther("100000"));
-    await token.approve(await staking.getAddress(), ethers.parseEther("100000"));
-    await staking.fundRewards(ethers.parseEther("100000"));
+    await token.mint(owner.address, ethers.parseEther("1000000"));
+    await token.approve(await staking.getAddress(), ethers.parseEther("1000000"));
+    await staking.fundRewards(ethers.parseEther("1000000"));
     await staking.setRewardRate(REWARD_RATE);
   });
 

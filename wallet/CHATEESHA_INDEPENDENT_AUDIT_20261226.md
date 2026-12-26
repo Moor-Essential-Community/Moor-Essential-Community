@@ -1,0 +1,25 @@
+# Independent MECCA PR #2 review — 2026-12-26
+
+Status: HOLD FOR SECURITY INTEGRATION; isolated review branch, never deploy or merge by implication.
+
+## Evidence
+- Draft PR #2, head 400839850e079f5d59372342e53981e8f6475115; 53 changed files, open, unmerged; GitHub reports mergeable false (reason unverified).
+- GitHub Actions push run 51878368862, job 160391638916: success, compile and tests succeeded; logs show 59 passing. This is existing CI evidence, not a local rerun or verification of this audit branch.
+- mecca.dao issue #13 founder directive https://github.com/Moor-Essential-Community/mecca.dao/issues/13#issuecomment-7961705148 supersedes USD-pegged / fiat approvals; approved non-dollar assets only; Amoy beta; PWA-first; no production or paid commitments. mecca.dao PR #14 tests use Safe 1.4.1, not evidence of deployed Amoy singleton.
+- Alchemy list_teams: user belongs to no team. list_apps: HTTP 403; chain ID call: no app selected. Alchemy documents Amoy archive access; account entitlement, historical state retrieval, actual Safe address/version and fork execution remain unverified. Restore access to existing intended Alchemy team/app; accept only a public Amoy Safe address and block number for verification; inject FORK_RPC via private secret configuration, never chat or code. Test historical eth_getCode and eth_call at pinned block, then run isolated fork fixture.
+
+## P0 findings
+1. MatriarchalAuthorization only verifies and consumes a signature; it does not execute a transaction, implement Safe guard/module interfaces, or enforce the 2-of-3 Safe requirement. Direct Safe and module paths, ERC-1271/permit/fallback signatures, guard removal, governance and treasury execution remain to be integrated and tested on the actual version. Signed payload omits native value, operation, specific Safe/executor and Safe transaction nonce. Bind complete Safe transaction hash incl. value/operation and chain/Safe/nonce, atomically enforce at execution. Unknown paths must fail closed. Test routine caps including split payments, protected action bypass and recovery liveness.
+2. Guardian mapping persisted across proposals; direct rotation left stale pending recovery. This branch scopes confirmations to proposal IDs, clears pending recovery on direct rotation, adds 3 regression tests. Remaining: proposal replacement griefing, guardian role changes and revoked-vote counts, admin role/quorum control, maternal approval of protected changes, delayed recovery/cancellation and signer epoch. Design and independently test with actual Safe; no assumption of complete security. No policy decisions on role membership, recovery delay or guardian count made by this patch.
+3. MECCAToken has 9B MAX_SUPPLY, owner mint; not ratified 144M fixed supply. Preserve existing contracts and balances; plan reviewed migration and no minting beyond ratified model. Staking rewards require policy review. ERC20Permit domain name differs from ERC20 name; verify intended typed data UX and compatibility.
+4. Legacy Hardhat config includes mainnet/Mumbai and deployment scripts. No network or deployment action authorized; review release guards and remove obsolete paths on separate approved integration. Root gas report previously USD/price API; this branch removes explicit USD/price API configuration and CI gas-report step, but broader legacy fiat inventory remains. mecca.dao sale vault and registry implementation require actual calldata enforcement including routers, intermediary tokens, recipient and settlement; no approvals by metadata alone.
+5. Canonical integration: use mecca.dao as wallet/currency-policy source; preserve PR #2 as candidate contract work. Integrate only reviewed deltas into agreed canonical contracts repository, no duplicate deployments. Founder retains repository designation/merge/release authority. PWA-first and 144M model remain release gates.
+
+## Isolated changes
+- e3933e507ae5ab5793c7b24815186338bd57fac5: recovery proposal ID isolation and invalidate pending rotation on direct maternal rotation.
+- 3b82c51b989ef3729c5172fb9c69dc47b11491b7: three regressions.
+- a0ef55f7130b2358cd42f3af000095f22f298a56: local solc-js via Hardhat subtask, verify locked 0.8.26+commit.8a97fa7a, remove explicit fiat gas reporting config.
+- b06be5f6506b135a9095e8a2eea295f6853c4d73: CI uses npm ci, compile and local Hardhat tests without patching node_modules or cache.
+- Node --check for updated test and config: exit 0. Full Solidity compile / tests on audit branch: pending (no local checkout/dependencies; audit branch excluded from current push CI to avoid unverified usage charges). Run npm ci, npm run compile, npm test -- --network hardhat in authorized runner within existing allowance. Expect 62 tests if baseline and three added regressions all pass; not a claimed result.
+
+No deployment, transfers, production changes, paid commitments or mainnet operations.

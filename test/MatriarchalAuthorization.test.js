@@ -241,6 +241,37 @@ describe("MatriarchalAuthorization", () => {
       .withArgs(attacker.address, GUARDIAN_ROLE);
   });
 
+  it("allows fresh confirmations after a completed recovery", async () => {
+    await ma.connect(guardian1).proposeMatriarchRotation(guardian3.address);
+    await ma.connect(guardian2).confirmMatriarchRotation();
+    await time.increase(3 * 24 * 3600 + 1);
+    await ma.connect(guardian1).executeMatriarchRotation();
+    await ma.connect(guardian1).proposeMatriarchRotation(matriarch.address);
+    await ma.connect(guardian2).confirmMatriarchRotation();
+    expect((await ma.getRotationStatus()).confirmations).to.equal(2);
+  });
+
+  it("does not carry confirmations into a replacement proposal", async () => {
+    await ma.connect(guardian1).proposeMatriarchRotation(guardian3.address);
+    await ma.connect(guardian2).confirmMatriarchRotation();
+    await ma.connect(guardian1).proposeMatriarchRotation(matriarch.address);
+    expect((await ma.getRotationStatus()).confirmations).to.equal(1);
+    await ma.connect(guardian2).confirmMatriarchRotation();
+    expect((await ma.getRotationStatus()).confirmations).to.equal(2);
+    await expect(ma.connect(guardian2).confirmMatriarchRotation()).to.be.revertedWith("MA: already confirmed");
+  });
+
+  it("invalidates pending recovery when the maternal key rotates directly", async () => {
+    await ma.connect(guardian1).proposeMatriarchRotation(attacker.address);
+    await ma.connect(guardian2).confirmMatriarchRotation();
+    const deadline = (await time.latest()) + 3600;
+    const sig = await buildRotationSig(matriarch, guardian3.address, 101, deadline);
+    await ma.rotateMatriarchDirect(guardian3.address, 101, deadline, sig);
+    expect(await ma.pendingMatriarch()).to.equal(ethers.ZeroAddress);
+    await time.increase(3 * 24 * 3600 + 1);
+    await expect(ma.connect(guardian1).executeMatriarchRotation()).to.be.revertedWith("MA: no active proposal");
+  });
+
   // ── Quorum governance bypass protection ───────────────────────────────────────
 
   it("admin can raise guardian quorum", async () => {

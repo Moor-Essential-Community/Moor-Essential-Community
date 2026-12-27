@@ -1,6 +1,12 @@
-const { ethers } = require("hardhat");
+const { ethers, network } = require("hardhat");
 
 async function main() {
+  // Legacy deployment is restricted to an in-process Hardhat simulation.
+  // Amoy requires a separately reviewed deployment path and governance wiring.
+  const chain = await ethers.provider.getNetwork();
+  if (network.name !== "hardhat" || chain.chainId !== 31337n) {
+    throw new Error("Legacy deployment blocked: in-process Hardhat only");
+  }
   const [deployer] = await ethers.getSigners();
   console.log("Deploying MECCA.DAO contracts with:", deployer.address);
   console.log("Balance:", ethers.formatEther(await ethers.provider.getBalance(deployer.address)), "ETH\n");

@@ -10,7 +10,12 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
  * @title MECCAStaking
  * @notice Stake $MECCA tokens to earn rewards and amplify governance power.
  *
- * Reward model: simple per-second emission rate set by owner (DAO Timelock).
+ * Ratified policy (2026-12-31, Zayin Bey):
+ *   - Emission: 1% of MECCA supply per year → MAX_REWARD_RATE = 2_851_000_000_000_000_000 tok/sec
+ *   - Reward fund: 90M MECCA (~1 year of emissions at max rate)
+ *   - Lock period: 9 days (LOCK_PERIOD)
+ *
+ * Reward model: per-second emission rate set by owner (DAO Timelock), capped at MAX_REWARD_RATE.
  * Rewards are paid in $MECCA. The contract must hold enough reward tokens.
  */
 contract MECCAStaking is Ownable, ReentrancyGuard {
@@ -18,7 +23,10 @@ contract MECCAStaking is Ownable, ReentrancyGuard {
 
     IERC20 public immutable mecca;
 
-    uint256 public rewardRate;       // tokens per second for the entire pool
+    // 1% of 9B MECCA per year = 90M/yr ÷ 31,557,600 sec/yr ≈ 2.851 tok/sec (in wei)
+    uint256 public constant MAX_REWARD_RATE = 2_851_000_000_000_000_000;
+
+    uint256 public rewardRate;       // tokens per second for the entire pool (≤ MAX_REWARD_RATE)
     uint256 public lastUpdateTime;
     uint256 public rewardPerTokenStored;
 
@@ -34,7 +42,7 @@ contract MECCAStaking is Ownable, ReentrancyGuard {
     mapping(address => StakeInfo) public stakes;
 
     uint256 public constant MIN_STAKE = 100e18;
-    uint256 public constant LOCK_PERIOD = 7 days;
+    uint256 public constant LOCK_PERIOD = 9 days;
 
     event Staked(address indexed user, uint256 amount);
     event Unstaked(address indexed user, uint256 amount);
@@ -105,6 +113,7 @@ contract MECCAStaking is Ownable, ReentrancyGuard {
     // ----- Admin (DAO Timelock) -----
 
     function setRewardRate(uint256 newRate) external onlyOwner updateReward(address(0)) {
+        require(newRate <= MAX_REWARD_RATE, "MECCAStaking: rate exceeds policy cap");
         rewardRate = newRate;
         emit RewardRateUpdated(newRate);
     }

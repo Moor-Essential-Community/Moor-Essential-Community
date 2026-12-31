@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "alchemy-api": {
+      "commit": "add94e5059c39edc9917bb5a4585cc1a1cefeed2",
+      "computedHash": "e24f88151b87da8e1c0e991af31f7d8fb8f73cd429913d270e2645738a79c08e",
+      "skillPath": "skills/alchemy-api/SKILL.md",
+      "source": "alchemyplatform/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
